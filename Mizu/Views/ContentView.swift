@@ -666,12 +666,11 @@ struct ContentView: View {
                     showingCupSwitcher = true
                 } label: {
                     HStack(spacing: 4) {
-                        Text("\(store.settings.servingMl) ml")
+                        Image(systemName: "plus.circle.fill")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(MizuTheme.cyan)
+                        Text("Custom")
                             .font(.system(size: 13.5, weight: .semibold, design: .rounded))
-                            .monospacedDigit()
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(Color.white.opacity(0.65))
                     }
                     .foregroundStyle(Color.white.opacity(0.92))
                     .frame(height: 44)

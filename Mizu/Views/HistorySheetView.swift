@@ -383,15 +383,16 @@ struct HistorySheetView: View {
     private func drinkEntryRow(_ entry: WaterLogEntry) -> some View {
         let primaryLabel = entry.vesselLabel ?? "+\(entry.amountMl) ml"
         let showMlSubtitle = entry.vesselLabel != nil && !(entry.vesselLabel?.contains("\(entry.amountMl)") ?? false)
+        let tint = drinkTint(entry.drinkType)
 
         return HStack(spacing: 12) {
             ZStack {
                 Circle()
-                    .fill(MizuTheme.cyan.opacity(0.14))
+                    .fill(tint.opacity(0.16))
                     .frame(width: 34, height: 34)
-                Image(systemName: "drop.fill")
+                Image(systemName: entry.drinkType.systemImage)
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(MizuTheme.cyan)
+                    .foregroundStyle(tint)
             }
 
             VStack(alignment: .leading, spacing: 3) {
@@ -409,7 +410,7 @@ struct HistorySheetView: View {
                         Text("· +\(entry.amountMl) ml")
                             .font(.system(size: 12, weight: .medium, design: .rounded))
                             .monospacedDigit()
-                            .foregroundStyle(MizuTheme.cyan.opacity(0.82))
+                            .foregroundStyle(tint.opacity(0.88))
                     }
                 }
             }
@@ -500,6 +501,17 @@ struct HistorySheetView: View {
             Text(label)
                 .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(Color.white.opacity(0.55))
+        }
+    }
+
+    private func drinkTint(_ type: DrinkType) -> Color {
+        switch type {
+        case .water: MizuTheme.cyan
+        case .electrolytes: MizuTheme.amber
+        case .protein: MizuTheme.indigo
+        case .tea: MizuTheme.emerald
+        case .coffee: Color(red: 0.85, green: 0.62, blue: 0.42)
+        case .other: Color.white.opacity(0.82)
         }
     }
 

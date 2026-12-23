@@ -140,7 +140,13 @@ final class HydrationStore {
 
     // MARK: - Water log
 
-    func logWater(amountMl: Int, source: DrinkSource = .app, vesselLabel: String? = nil) async {
+    func logWater(
+        amountMl: Int,
+        source: DrinkSource = .app,
+        vesselLabel: String? = nil,
+        drinkType: DrinkType = .water,
+        timestamp: Date? = nil
+    ) async {
         guard amountMl > 0, amountMl <= Int.max - cycle.totalIntakeMl else { return }
         let now = Date()
         if !wake.isAwake && (source == .app || source == .shortcut) {
@@ -148,8 +154,20 @@ final class HydrationStore {
         } else {
             rolloverIfStale(at: now)
         }
-        let entry = WaterLogEntry(amountMl: amountMl, timestamp: now, source: source, vesselLabel: vesselLabel)
+        let earliestAllowed = now.addingTimeInterval(-12 * 3600)
+        let entryTime = min(now, max(earliestAllowed, timestamp ?? now))
+        if entryTime < cycle.startedAt {
+            cycle.startedAt = entryTime
+        }
+        let entry = WaterLogEntry(
+            amountMl: amountMl,
+            timestamp: entryTime,
+            source: source,
+            vesselLabel: vesselLabel,
+            drinkType: drinkType
+        )
         cycle.entries.append(entry)
+        cycle.entries.sort { $0.timestamp < $1.timestamp }
         snoozeUntil = nil
         let writeToHealth = settings.appleHealthSyncEnabled && settings.writeWaterToAppleHealth
         if writeToHealth { pendingWrites.insert(entry.id) }

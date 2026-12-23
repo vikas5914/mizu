@@ -11,7 +11,7 @@
 ## Key Features
 
 - **Night-shift hydration cycles:** Tracks wake-to-sleep cycles instead of resetting blindly at midnight, so late-night gym sessions keep your day's progress intact.
-- **Cup-size adaptive pacing:** Pick your everyday cup (`150`, `200`, `250`, `350`, `500 ml`, or custom `25 ml` steps) plus a gym bottle (`750 ml`). Mizu adapts reminder intervals to fit your cup size and never forces oversized gulps.
+- **Cup-size adaptive pacing & manual drink logger:** Pick your everyday cup (`150`, `200`, `250`, `350`, `500 ml`, or custom `25 ml` steps) plus a gym bottle (`750 ml`). Tap **+ Custom** on Home to type any exact amount (`25–2000 ml`), choose a drink type (**Water**, **Electrolytes**, **Protein**, **Tea**, **Coffee**, or **Other** with optional hydration credit), and log past drinks with a custom timestamp.
 - **Priority window pacing:** Uses tighter intervals during your configured priority window (default `4:00 PM – 11:00 PM`) with a live pace rail so you do not have to catch up late at night.
 - **Three alert modes (switchable in Settings):**
   - **Both (Smart Escalation):** Sends a quiet Time Sensitive notification first, a follow-up at 10 minutes, and rings an iOS **AlarmKit** alarm at 20 minutes only if you miss both.

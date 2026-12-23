@@ -658,18 +658,66 @@ struct CupSwitcherSheet: View {
     }
 }
 
+private enum LogTimeOption: String, CaseIterable, Identifiable {
+    case now
+    case min15
+    case min30
+    case hour1
+    case custom
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .now: "Now"
+        case .min15: "15m ago"
+        case .min30: "30m ago"
+        case .hour1: "1h ago"
+        case .custom: "Pick time"
+        }
+    }
+
+    func resolvedDate(customDate: Date, now: Date = Date()) -> Date {
+        switch self {
+        case .now: now
+        case .min15: now.addingTimeInterval(-15 * 60)
+        case .min30: now.addingTimeInterval(-30 * 60)
+        case .hour1: now.addingTimeInterval(-60 * 60)
+        case .custom: min(now, customDate)
+        }
+    }
+}
+
+private struct PendingManualLog {
+    let amountMl: Int
+    let label: String
+    let drinkType: DrinkType
+    let timestamp: Date
+}
+
 /// Edits a draft and saves it once, so a slider drag does not reschedule every alert at each step.
 private struct CupSwitcherContent: View {
     @Environment(HydrationStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private static let quickLogPresets = [150, 250, 330, 500, 750, 1000]
+    private static let minManualMl = 25
+    private static let maxManualMl = 2000
+
     private let showsLogger: Bool
     @State private var servingMl: Int
     @State private var cupPreset: CupPreset
     @State private var gymBottleMl: Int
+
     @State private var logMl: Int
-    @State private var pendingLogMl: Int?
+    @State private var amountText: String
+    @State private var drinkType: DrinkType = .water
+    @State private var applyHydrationFactor = true
+    @State private var timeOption: LogTimeOption = .now
+    @State private var customTime: Date = Date()
+    @State private var pendingLog: PendingManualLog?
+    @FocusState private var amountFocused: Bool
 
     init(settings: MizuSettings, showsLogger: Bool) {
         self.showsLogger = showsLogger
@@ -677,6 +725,7 @@ private struct CupSwitcherContent: View {
         _cupPreset = State(initialValue: settings.cupPreset)
         _gymBottleMl = State(initialValue: settings.gymBottleMl)
         _logMl = State(initialValue: settings.servingMl)
+        _amountText = State(initialValue: "\(settings.servingMl)")
     }
 
     private var draft: MizuSettings {
@@ -687,36 +736,59 @@ private struct CupSwitcherContent: View {
         return settings
     }
 
+    private var effectiveLogMl: Int {
+        drinkType.effectiveHydrationMl(for: logMl, applyFactor: applyHydrationFactor)
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 14) {
+                VStack(spacing: 16) {
                     if showsLogger {
                         customLogger
                     }
 
-                    CupSizePickerView(
-                        servingMl: $servingMl,
-                        cupPreset: $cupPreset,
-                        gymBottleMl: $gymBottleMl,
-                        dailyTargetMl: draft.dailyTargetMl,
-                        priorityIntervalMinutes: HydrationEngine.adaptiveIntervals(for: draft).priority,
-                        priorityWindowText: draft.priorityWindowText
-                    )
+                    VStack(alignment: .leading, spacing: 10) {
+                        if showsLogger {
+                            Text("Default Cup & Gym Bottle")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.white.opacity(0.6))
+                                .padding(.horizontal, 4)
+                        }
+
+                        CupSizePickerView(
+                            servingMl: $servingMl,
+                            cupPreset: $cupPreset,
+                            gymBottleMl: $gymBottleMl,
+                            dailyTargetMl: draft.dailyTargetMl,
+                            priorityIntervalMinutes: HydrationEngine.adaptiveIntervals(for: draft).priority,
+                            priorityWindowText: draft.priorityWindowText
+                        )
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
                 .padding(.bottom, 24)
             }
+            .scrollDismissesKeyboard(.interactively)
             .scrollBounceBehavior(.basedOnSize)
             .background(MizuTheme.sheetBackground)
-            .navigationTitle("Your Cup")
+            .navigationTitle(showsLogger ? "Log Drink & Cup" : "Your Cup")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") {
+                        amountFocused = false
                         saveIfChanged()
                         dismiss()
+                    }
+                    .fontWeight(.semibold)
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        commitTypedAmount()
+                        amountFocused = false
                     }
                     .fontWeight(.semibold)
                 }
@@ -731,42 +803,234 @@ private struct CupSwitcherContent: View {
 
     private var customLogger: some View {
         let limitMl = store.evaluation.upperLimitMl
-        let passesLimit = store.cycle.totalIntakeMl + logMl > limitMl
+        let passesLimit = store.cycle.totalIntakeMl + effectiveLogMl > limitMl
 
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("Log a custom amount")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.white.opacity(0.92))
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Log a Drink Manually")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.95))
+                Spacer()
+                Text("Type exact ml, drink & time")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.5))
+            }
 
+            // Drink type strip
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(DrinkType.allCases) { type in
+                        let selected = drinkType == type
+                        let tint = drinkColor(type)
+                        Button {
+                            withAnimation(.snappy(duration: 0.25)) {
+                                drinkType = type
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: type.systemImage)
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(selected ? tint : .white.opacity(0.6))
+                                Text(type.title)
+                                    .font(.footnote.weight(selected ? .semibold : .medium))
+                                    .foregroundStyle(selected ? .white : .white.opacity(0.75))
+                            }
+                            .padding(.horizontal, 12)
+                            .frame(height: 36)
+                        }
+                        .buttonStyle(
+                            MizuGlassButtonStyle(
+                                accentBorder: selected ? tint : MizuTheme.subtleBorder,
+                                fill: selected ? tint.opacity(0.18) : MizuTheme.sheetBackground
+                            )
+                        )
+                    }
+                }
+            }
+
+            // Exact keyboard amount input + steppers
             HStack(spacing: 10) {
                 MizuStepButton(
                     systemImage: "minus",
                     label: "Log 25 milliliters less",
-                    isEnabled: logMl > CupSizePickerView.stepMl
+                    isEnabled: logMl > Self.minManualMl
                 ) {
-                    withAnimation(.snappy) { logMl = CupSizePickerView.stepped(logMl, up: false) }
+                    amountFocused = false
+                    setManualAmount(logMl - 25)
                 }
 
-                Button {
-                    pendingLogMl = logMl
-                    saveIfChanged()
-                    dismiss()
-                } label: {
-                    Label(String("Log \(logMl) ml"), systemImage: "drop.fill")
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    TextField("250", text: $amountText)
+                        .keyboardType(.numberPad)
+                        .focused($amountFocused)
+                        .multilineTextAlignment(.center)
+                        .font(.system(size: 32, weight: .light, design: .rounded))
                         .monospacedDigit()
-                        .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(logMl)))
+                        .foregroundStyle(.white)
+                        .onChange(of: amountText) { _, newText in
+                            let digits = newText.filter(\.isNumber)
+                            if digits != newText {
+                                amountText = digits
+                                return
+                            }
+                            if let parsed = Int(digits), parsed > 0 {
+                                logMl = min(Self.maxManualMl, max(1, parsed))
+                            }
+                        }
+                        .onSubmit { commitTypedAmount() }
+
+                    Text("ml")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.55))
                 }
-                .buttonStyle(MizuPrimaryPillButtonStyle())
-                .disabled(pendingLogMl != nil)
+                .frame(maxWidth: .infinity)
+                .frame(height: 48)
+                .padding(.horizontal, 12)
+                .background(MizuTheme.sheetBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(amountFocused ? MizuTheme.cyan : MizuTheme.subtleBorder, lineWidth: 1.1)
+                )
 
                 MizuStepButton(
                     systemImage: "plus",
                     label: "Log 25 milliliters more",
-                    isEnabled: logMl < MizuLimits.maxGymBottleMl
+                    isEnabled: logMl < Self.maxManualMl
                 ) {
-                    withAnimation(.snappy) { logMl = CupSizePickerView.stepped(logMl, up: true) }
+                    amountFocused = false
+                    setManualAmount(logMl + 25)
                 }
             }
+
+            // Quick amount chips
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 7) {
+                    ForEach(Self.quickLogPresets, id: \.self) { presetMl in
+                        let active = logMl == presetMl
+                        Button {
+                            amountFocused = false
+                            setManualAmount(presetMl)
+                        } label: {
+                            Text("\(presetMl) ml")
+                                .font(.caption.weight(active ? .semibold : .medium))
+                                .monospacedDigit()
+                                .foregroundStyle(active ? .white : .white.opacity(0.72))
+                                .padding(.horizontal, 11)
+                                .frame(height: 32)
+                        }
+                        .buttonStyle(
+                            MizuGlassButtonStyle(
+                                accentBorder: active ? MizuTheme.cyan : MizuTheme.subtleBorder,
+                                fill: active ? MizuTheme.cyan.opacity(0.18) : MizuTheme.sheetBackground
+                            )
+                        )
+                    }
+                }
+            }
+
+            // Optional hydration factor notice for Tea / Protein / Coffee
+            if drinkType.hydrationFactor < 1.0 {
+                HStack(spacing: 8) {
+                    Toggle(isOn: $applyHydrationFactor.animation(.snappy)) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Hydration credit (\(Int((drinkType.hydrationFactor * 100).rounded()))%)")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.white.opacity(0.88))
+                            Text(
+                                applyHydrationFactor
+                                    ? "\(logMl) ml \(drinkType.title) counts as \(effectiveLogMl) ml water."
+                                    : "Counting full \(logMl) ml toward your goal."
+                            )
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.58))
+                        }
+                    }
+                    .toggleStyle(.switch)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(MizuTheme.sheetBackground.opacity(0.7), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+
+            // Time selector (Now / past drink)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Time")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.55))
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 7) {
+                        ForEach(LogTimeOption.allCases) { option in
+                            let active = timeOption == option
+                            Button {
+                                amountFocused = false
+                                withAnimation(.snappy(duration: 0.25)) {
+                                    timeOption = option
+                                    if option == .custom {
+                                        customTime = Date().addingTimeInterval(-20 * 60)
+                                    }
+                                }
+                            } label: {
+                                Text(option.label)
+                                    .font(.caption.weight(active ? .semibold : .medium))
+                                    .foregroundStyle(active ? .white : .white.opacity(0.72))
+                                    .padding(.horizontal, 11)
+                                    .frame(height: 32)
+                            }
+                            .buttonStyle(
+                                MizuGlassButtonStyle(
+                                    accentBorder: active ? MizuTheme.cyan : MizuTheme.subtleBorder,
+                                    fill: active ? MizuTheme.cyan.opacity(0.18) : MizuTheme.sheetBackground
+                                )
+                            )
+                        }
+                    }
+                }
+
+                if timeOption == .custom {
+                    DatePicker(
+                        "Drink Time",
+                        selection: $customTime,
+                        in: Date().addingTimeInterval(-12 * 3600)...Date(),
+                        displayedComponents: [.hourAndMinute]
+                    )
+                    .datePickerStyle(.compact)
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.9))
+                }
+            }
+
+            // Primary log CTA
+            Button {
+                commitTypedAmount()
+                amountFocused = false
+                let effective = effectiveLogMl
+                let label: String
+                if drinkType == .water {
+                    label = "Custom · \(effective) ml"
+                } else if effective != logMl {
+                    label = "\(drinkType.title) · \(logMl) ml (+\(effective) ml)"
+                } else {
+                    label = "\(drinkType.title) · \(effective) ml"
+                }
+                pendingLog = PendingManualLog(
+                    amountMl: effective,
+                    label: label,
+                    drinkType: drinkType,
+                    timestamp: timeOption.resolvedDate(customDate: customTime)
+                )
+                saveIfChanged()
+                dismiss()
+            } label: {
+                Label(
+                    "Log \(effectiveLogMl) ml \(drinkType.title)",
+                    systemImage: drinkType.systemImage
+                )
+                .monospacedDigit()
+                .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(effectiveLogMl)))
+            }
+            .buttonStyle(MizuPrimaryPillButtonStyle(isEnabled: logMl >= Self.minManualMl))
+            .disabled(pendingLog != nil || logMl < Self.minManualMl)
 
             if passesLimit {
                 Label(
@@ -779,13 +1043,48 @@ private struct CupSwitcherContent: View {
         }
         .mizuSetupCard()
         .sensoryFeedback(.selection, trigger: logMl)
+        .sensoryFeedback(.selection, trigger: drinkType)
+    }
+
+    private func setManualAmount(_ value: Int) {
+        let clamped = min(Self.maxManualMl, max(Self.minManualMl, value))
+        withAnimation(.snappy(duration: 0.25)) {
+            logMl = clamped
+            amountText = "\(clamped)"
+        }
+    }
+
+    private func commitTypedAmount() {
+        let parsed = Int(amountText.filter(\.isNumber)) ?? logMl
+        let clamped = min(Self.maxManualMl, max(Self.minManualMl, parsed))
+        logMl = clamped
+        amountText = "\(clamped)"
+    }
+
+    private func drinkColor(_ type: DrinkType) -> Color {
+        switch type {
+        case .water: MizuTheme.cyan
+        case .electrolytes: MizuTheme.amber
+        case .protein: MizuTheme.indigo
+        case .tea: MizuTheme.emerald
+        case .coffee: Color(red: 0.85, green: 0.62, blue: 0.42)
+        case .other: Color.white.opacity(0.85)
+        }
     }
 
     /// Logs after the sheet is gone, so the dashboard pour is visible from its first frame.
     private func logPendingAmount() {
-        guard let amount = pendingLogMl else { return }
-        pendingLogMl = nil
-        Task { await store.logWater(amountMl: amount, source: .app, vesselLabel: "Custom") }
+        guard let item = pendingLog else { return }
+        pendingLog = nil
+        Task {
+            await store.logWater(
+                amountMl: item.amountMl,
+                source: .app,
+                vesselLabel: item.label,
+                drinkType: item.drinkType,
+                timestamp: item.timestamp
+            )
+        }
     }
 
     private func saveIfChanged() {

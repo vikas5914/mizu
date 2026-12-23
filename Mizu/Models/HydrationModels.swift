@@ -113,6 +113,54 @@ enum CupPreset: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 }
 
+enum DrinkType: String, Codable, CaseIterable, Identifiable, Sendable {
+    case water
+    case electrolytes
+    case protein
+    case tea
+    case coffee
+    case other
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .water: "Water"
+        case .electrolytes: "Electrolytes"
+        case .protein: "Protein"
+        case .tea: "Tea"
+        case .coffee: "Coffee"
+        case .other: "Other"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .water: "drop.fill"
+        case .electrolytes: "bolt.fill"
+        case .protein: "dumbbell.fill"
+        case .tea: "leaf.fill"
+        case .coffee: "cup.and.saucer.fill"
+        case .other: "mug.fill"
+        }
+    }
+
+    /// Approximate hydration credit relative to plain water.
+    var hydrationFactor: Double {
+        switch self {
+        case .water, .electrolytes, .other: 1.0
+        case .tea: 0.90
+        case .protein: 0.85
+        case .coffee: 0.80
+        }
+    }
+
+    func effectiveHydrationMl(for volumeMl: Int, applyFactor: Bool) -> Int {
+        guard applyFactor, hydrationFactor < 1.0 else { return volumeMl }
+        return max(10, Int((Double(volumeMl) * hydrationFactor).rounded()))
+    }
+}
+
 enum DrinkSource: String, Codable, Sendable {
     case app
     case alarmAction
@@ -127,6 +175,7 @@ struct WaterLogEntry: Identifiable, Codable, Equatable, Sendable {
     let source: DrinkSource
     var healthSampleUUID: UUID?
     var vesselLabel: String?
+    var drinkType: DrinkType
 
     init(
         id: UUID = UUID(),
@@ -134,7 +183,8 @@ struct WaterLogEntry: Identifiable, Codable, Equatable, Sendable {
         timestamp: Date = Date(),
         source: DrinkSource = .app,
         healthSampleUUID: UUID? = nil,
-        vesselLabel: String? = nil
+        vesselLabel: String? = nil,
+        drinkType: DrinkType = .water
     ) {
         self.id = id
         self.amountMl = amountMl
@@ -142,10 +192,11 @@ struct WaterLogEntry: Identifiable, Codable, Equatable, Sendable {
         self.source = source
         self.healthSampleUUID = healthSampleUUID
         self.vesselLabel = vesselLabel
+        self.drinkType = drinkType
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, amountMl, timestamp, source, healthSampleUUID, vesselLabel
+        case id, amountMl, timestamp, source, healthSampleUUID, vesselLabel, drinkType
     }
 
     init(from decoder: Decoder) throws {
@@ -156,6 +207,7 @@ struct WaterLogEntry: Identifiable, Codable, Equatable, Sendable {
         source = try c.decodeIfPresent(DrinkSource.self, forKey: .source) ?? .app
         healthSampleUUID = try c.decodeIfPresent(UUID.self, forKey: .healthSampleUUID)
         vesselLabel = try c.decodeIfPresent(String.self, forKey: .vesselLabel)
+        drinkType = try c.decodeIfPresent(DrinkType.self, forKey: .drinkType) ?? .water
     }
 }
 
