@@ -18,9 +18,20 @@
   - **Repeating Alerts:** Time Sensitive notifications with quick-log actions.
   - **AlarmKit Alarms:** Ringing system alarms that override Silent Mode and Focus.
 - **Hard 6.0 L upper limit:** Cancels every pending alarm and notification the moment you reach your upper limit (locked at a 6.0 L ceiling).
-- **WHOOP via Apple Health:** Reads finished WHOOP sleep sessions (3+ hours, ignoring short naps) and workouts from HealthKit with background delivery, and writes logged water back to Apple Health (removing matching samples on Undo).
+- **Universal Apple Health sync:** Works with any wearable or sleep app that writes to Apple Health (Apple Watch, iPhone built-in Sleep Schedule, Oura, Garmin, AutoSleep, WHOOP, and more) — and writes logged water back to Apple Health (removing matching samples on Undo).
 - **Sleep safety:** Includes a backup morning quiet window (`8:00 AM – 3:30 PM`), a safe Wake/Sleep menu, Gym Mode (quiet 20-minute sip notifications with alarms paused), and Apple Shortcuts actions (`Pause Mizu for Sleep` and `Start Mizu Awake Mode`) for automatic Sleep Focus control.
 - **ProMotion liquid UI:** Single-canvas elapsed-time spring liquid physics with directional pour slosh, rising bubbles, a 6-step animated onboarding flow, and a 7-cycle history view.
+
+## Sleep & Wearable Support (Better with WHOOP, Works Without It)
+
+**WHOOP is completely optional.** Mizu connects to standard **Apple HealthKit**, so it works across almost any setup:
+
+| Setup | How Mizu Works |
+|---|---|
+| **WHOOP (Best automatic experience)** | When WHOOP syncs to Apple Health, Mizu prioritizes WHOOP's physiological sleep end and workout logs with background delivery. Finished sleeps (3+ hours, ignoring short naps) automatically start each new hydration cycle, and gym workouts can trigger an optional hydration goal bonus (always capped at 6.0 L). |
+| **Apple Watch, Oura, Garmin, AutoSleep, or other wearables** | Works automatically out of the box. Any app writing `Asleep` samples or workouts to Apple Health triggers wake-up detection and cycle rollover. |
+| **iPhone only (Apple Health Sleep Schedule — no wearable)** | Still works automatically. When no `Asleep` samples exist, Mizu falls back to Apple Health `In Bed` sessions (3+ hours) from iPhone's built-in Sleep Schedule, paired with iOS Sleep Focus Shortcuts. |
+| **No Apple Health sync at all** | Still works fully. Use the Sleep Focus Shortcuts automation, the backup Quiet Window (`8:00 AM – 3:30 PM`), and the top-left **Awake / Sleeping** menu to control alerts manually. |
 
 ## Requirements
 
@@ -43,9 +54,11 @@ Sign `dist/Mizu-unsigned.ipa` with your provisioning profile and certificate (fo
 
 ## First-Time Setup on iPhone
 
-1. **WHOOP → Apple Health:** In the WHOOP app, open **More → App Settings → Integrations → Apple Health** and enable **Sleep** and **Workouts**.
-2. **Onboarding:** Open **Mizu** and follow the 6-step setup to configure your shift schedule, cup size, daily target, and alert permissions.
-3. **Sleep Focus Automation (Apple Shortcuts):**
+1. **Onboarding:** Open **Mizu** and follow the 6-step setup to configure your shift schedule, cup size, daily target, and alert permissions.
+2. **Apple Health (Optional, works with any tracker):** Grant Apple Health access during onboarding.
+   - *Using WHOOP?* Open the WHOOP app → **More → App Settings → Integrations → Apple Health** and enable **Sleep** and **Workouts** for the best automatic wake-up and gym detection.
+   - *Using Apple Watch, iPhone Sleep Schedule, Oura, Garmin, or another app?* Make sure it writes **Sleep** (and optionally **Workouts**) to Apple Health — Mizu reads it automatically.
+3. **Sleep Focus Automation (Apple Shortcuts — Recommended for everyone):**
    - Open **Shortcuts → Automation → New → Sleep**.
    - **When Turning On** → select **Run Immediately** → run **Pause Mizu for Sleep**.
    - **When Turning Off** → select **Run Immediately** → run **Start Mizu Awake Mode**.
@@ -61,7 +74,7 @@ Mizu/
 ├── Services/
 │   ├── HydrationEngine.swift     # Pure adaptive pacing, smart escalation, rollover & safety math
 │   ├── AlertScheduler.swift      # Revision-locked AlarmKit + UNUserNotificationCenter coordinator
-│   ├── HealthKitManager.swift    # WHOOP sleep/workout observers & Apple Health water sync/undo
+│   ├── HealthKitManager.swift    # Universal Apple Health sleep/workout observers (Asleep + In Bed fallback, WHOOP priority)
 │   ├── HydrationStore.swift      # @Observable state, persistence & 14-cycle archive
 │   └── MizuAppIntents.swift      # AlarmKit LiveActivityIntents & Apple Shortcuts actions
 └── Views/
@@ -69,7 +82,7 @@ Mizu/
     ├── CupSizePickerView.swift   # Live animated cup & gym bottle selector
     ├── LiquidVesselView.swift    # ProMotion elapsed-time spring liquid renderer
     ├── ContentView.swift         # Home dashboard, pace rail & quick-log controls
-    ├── SettingsView.swift        # Alert modes, targets, schedule & WHOOP diagnostics
+    ├── SettingsView.swift        # Alert modes, targets, schedule & Apple Health diagnostics
     └── HistorySheetView.swift    # 7-cycle bar chart & drink log
 ```
 

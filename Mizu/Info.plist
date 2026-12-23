@@ -19,15 +19,15 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleShortVersionString</key>
-	<string>1.2.0</string>
+	<string>1.2.1</string>
 	<key>CFBundleVersion</key>
-	<string>3</string>
+	<string>4</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>Mizu schedules ringing water alarms while you are awake so you stay hydrated during your 4 PM to 11 PM priority window.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Mizu reads your WHOOP sleep sessions and workouts from Apple Health to detect when you wake up and adjust your daily hydration goal.</string>
+	<string>Mizu reads sleep sessions and workouts from Apple Health (including Apple Watch, iPhone Sleep Schedule, WHOOP, Oura, and other trackers) to detect when you wake up and adjust your daily hydration goal.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Mizu saves the water you log back to Apple Health so your hydration records stay in sync.</string>
 	<key>UIApplicationSceneManifest</key>

@@ -949,22 +949,23 @@ private struct OnboardingContent: View {
     private var whoopVerificationCard: some View {
         let verifiedEnd = store.wake.lastWhoopSleepEnd
         let isVerified = verifiedEnd != nil
+        let sourceName = store.wake.lastHealthSleepSource ?? "Apple Health"
 
         return VStack(alignment: .leading, spacing: 10) {
             if let verifiedEnd {
                 MizuPermissionRow(
-                    title: "WHOOP via Apple Health",
-                    rationale: "Your WHOOP wake-up starts each new day in Mizu.",
+                    title: "Apple Health Sleep & Workouts",
+                    rationale: "Works with Apple Watch, iPhone Sleep, Oura, Garmin, or WHOOP.",
                     systemImage: "heart.text.square.fill",
                     state: .allowed,
-                    allowedText: "WHOOP Verified"
+                    allowedText: sourceName == "WHOOP" ? "WHOOP Verified" : "Sleep Synced"
                 )
 
                 HStack(spacing: 8) {
                     Image(systemName: "waveform.path.ecg")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(MizuTheme.emerald)
-                    Text("Latest wake detected · \(verifiedEnd.formatted(date: .abbreviated, time: .shortened))")
+                    Text("Latest wake (\(sourceName)) · \(verifiedEnd.formatted(date: .abbreviated, time: .shortened))")
                         .font(.footnote)
                         .foregroundStyle(MizuTheme.emerald.opacity(0.92))
                         .fixedSize(horizontal: false, vertical: true)
@@ -973,8 +974,8 @@ private struct OnboardingContent: View {
                 .transition(.opacity)
             } else {
                 MizuPermissionRow(
-                    title: "WHOOP via Apple Health",
-                    rationale: "Your WHOOP wake-up starts each new day in Mizu.",
+                    title: "Apple Health Sleep & Workouts",
+                    rationale: "Works with Apple Watch, iPhone Sleep, or any Health tracker. Even better with WHOOP.",
                     systemImage: "heart.text.square.fill",
                     state: healthState,
                     allowedText: "Connected",
@@ -1021,7 +1022,7 @@ private struct OnboardingContent: View {
         if healthState == .denied {
             return "Mizu cannot save water. Open iOS Settings or Health → Profile → Apps → Mizu and allow access."
         }
-        let setup = "In WHOOP, open More → App Settings → Integrations → Apple Health and turn on Sleep."
+        let setup = "Mizu reads sleep from iPhone Sleep Schedule, Apple Watch, Oura, Garmin, or WHOOP (More → App Settings → Integrations → Apple Health). No wearable is required."
         return checkedForWhoopSleep ? "No sleep found yet. \(setup)" : setup
     }
 

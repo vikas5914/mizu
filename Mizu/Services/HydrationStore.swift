@@ -315,10 +315,9 @@ final class HydrationStore {
                 currentCycle: cycle,
                 lastProcessedSleepEnd: wake.lastWhoopSleepEnd
             )
-            if session.sourceName == "WHOOP" {
-                wake.lastWhoopSleepStart = session.start
-                wake.lastWhoopSleepEnd = session.end
-            }
+            wake.lastWhoopSleepStart = session.start
+            wake.lastWhoopSleepEnd = session.end
+            wake.lastHealthSleepSource = session.sourceName
             if startsCycle && session.end > (wake.lastSleepMarkedDate ?? .distantPast) {
                 startCycle(at: session.end, source: session.sourceName, preserveWakeDrinks: true)
                 message = "Synced wake-up from \(session.sourceName)."

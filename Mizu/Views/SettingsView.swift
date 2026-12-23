@@ -346,11 +346,11 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - WHOOP & Apple Health
+    // MARK: - Apple Health & Wearables
 
     private var whoopHealthSection: some View {
         Section {
-            Toggle("Read WHOOP via Apple Health", isOn: Binding(
+            Toggle("Sync Sleep & Workouts via Apple Health", isOn: Binding(
                 get: { store.settings.appleHealthSyncEnabled },
                 set: { isOn in
                     Task {
@@ -381,7 +381,7 @@ struct SettingsView: View {
             Button(action: syncWhoop) {
                 HStack {
                     actionLabel(
-                        "Sync WHOOP Now",
+                        "Sync Apple Health Now",
                         systemImage: "heart.text.square.fill",
                         isBusy: isSyncing,
                         isEnabled: store.settings.appleHealthSyncEnabled
@@ -396,9 +396,9 @@ struct SettingsView: View {
             }
             .disabled(isSyncing || !store.settings.appleHealthSyncEnabled)
         } header: {
-            Text("WHOOP & Apple Health")
+            Text("Apple Health & Wearables")
         } footer: {
-            Text(syncMessage ?? "In WHOOP, open More → App Settings → Integrations → Apple Health. Your WHOOP wake-up then starts a new cycle.")
+            Text(syncMessage ?? "Works with Apple Watch, iPhone Sleep Schedule, Oura, Garmin, or any app writing to Apple Health. If you use WHOOP (More → App Settings → Integrations → Apple Health), Mizu prioritizes its wake-up and workouts automatically.")
         }
     }
 

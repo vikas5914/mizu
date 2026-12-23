@@ -43,7 +43,7 @@ struct PauseMizuForSleepIntent: AppIntent {
 struct StartMizuAwakeIntent: AppIntent {
     static let title: LocalizedStringResource = "Start Mizu Awake Mode"
     static let description = IntentDescription(
-        "Marks you as awake, checks Apple Health for WHOOP sleep, and resumes hydration alerts."
+        "Marks you as awake, checks Apple Health for recent sleep, and resumes hydration alerts."
     )
     static let openAppWhenRun: Bool = false
 

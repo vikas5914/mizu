@@ -80,8 +80,8 @@ final class HealthKitManager: Sendable {
         }
     }
 
-    /// Reads the most recent finished sleep session (preferring WHOOP when multiple sources exist).
-    /// Merges contiguous asleep chunks separated by <= 45 minutes into one sleep block.
+    /// Reads the most recent finished sleep session from any Apple Health source (Apple Watch, WHOOP, Oura, Garmin, Sleep apps, or iPhone Sleep Schedule).
+    /// Prefers Asleep samples (giving WHOOP tie-break priority when overlapping) and falls back to In Bed samples for iPhone-only Sleep Schedules.
     func fetchLatestSleepSession(lookbackHours: Double = 36) async -> DetectedSleepSession? {
         guard isHealthDataAvailable else { return nil }
         guard let sleepType = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) else { return nil }
@@ -111,8 +111,26 @@ final class HealthKitManager: Sendable {
             HKCategoryValueSleepAnalysis.asleepREM.rawValue,
         ]
 
-        let asleepSamples = samples.filter { asleepValues.contains($0.value) && $0.endDate <= now }
-        let bySource = Dictionary(grouping: asleepSamples) { $0.sourceRevision.source.bundleIdentifier }
+        let asleepSessions = mergeSleepSessions(
+            from: samples.filter { asleepValues.contains($0.value) && $0.endDate <= now }
+        )
+        let candidateSessions: [DetectedSleepSession]
+        if !asleepSessions.isEmpty {
+            candidateSessions = asleepSessions
+        } else {
+            let inBedValue = HKCategoryValueSleepAnalysis.inBed.rawValue
+            candidateSessions = mergeSleepSessions(
+                from: samples.filter { $0.value == inBedValue && $0.endDate <= now }
+            )
+        }
+
+        guard let latest = candidateSessions.max(by: { $0.end < $1.end }) else { return nil }
+        return candidateSessions.filter { $0.sourceName == "WHOOP" && $0.end > latest.start }
+            .max(by: { $0.end < $1.end }) ?? latest
+    }
+
+    private func mergeSleepSessions(from samples: [HKCategorySample]) -> [DetectedSleepSession] {
+        let bySource = Dictionary(grouping: samples) { $0.sourceRevision.source.bundleIdentifier }
         var sessions: [DetectedSleepSession] = []
         for sourceSamples in bySource.values {
             var blocks: [DetectedSleepSession] = []
@@ -129,10 +147,7 @@ final class HealthKitManager: Sendable {
             }
             sessions.append(contentsOf: blocks.filter { $0.end.timeIntervalSince($0.start) >= 3 * 3600 })
         }
-
-        guard let latest = sessions.max(by: { $0.end < $1.end }) else { return nil }
-        return sessions.filter { $0.sourceName == "WHOOP" && $0.end > latest.start }
-            .max(by: { $0.end < $1.end }) ?? latest
+        return sessions
     }
 
     /// Reads completed workouts since `cycleStart` (for example a gym session synced from WHOOP).

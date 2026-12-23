@@ -326,9 +326,10 @@ struct HistorySheetView: View {
                 )
 
                 if let sleepEnd = store.wake.lastWhoopSleepEnd {
+                    let source = store.wake.lastHealthSleepSource ?? "Apple Health"
                     metadataRow(
                         icon: "bed.double.fill",
-                        title: "WHOOP Wake-Up",
+                        title: "\(source) Wake-Up",
                         value: sleepEnd.formatted(date: .abbreviated, time: .shortened),
                         valueColor: MizuTheme.cyan
                     )

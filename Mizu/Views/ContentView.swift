@@ -260,7 +260,7 @@ struct ContentView: View {
                         now = Date()
                     }
                 } label: {
-                    Label("Sync WHOOP Now", systemImage: "arrow.triangle.2.circlepath")
+                    Label("Sync Apple Health Now", systemImage: "arrow.triangle.2.circlepath")
                 }
             } label: {
                 HStack(spacing: 7) {

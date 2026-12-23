@@ -332,6 +332,7 @@ struct WakeMetadata: Codable, Equatable, Sendable {
     var wakeSource: String = "Manual"
     var lastWhoopSleepStart: Date?
     var lastWhoopSleepEnd: Date?
+    var lastHealthSleepSource: String?
     var lastHealthSyncDate: Date?
     var sleepFocusPauseVerified: Bool = false
     var sleepFocusWakeVerified: Bool = false
@@ -345,6 +346,7 @@ struct WakeMetadata: Codable, Equatable, Sendable {
         wakeSource: String = "Manual",
         lastWhoopSleepStart: Date? = nil,
         lastWhoopSleepEnd: Date? = nil,
+        lastHealthSleepSource: String? = nil,
         lastHealthSyncDate: Date? = nil,
         sleepFocusPauseVerified: Bool = false,
         sleepFocusWakeVerified: Bool = false,
@@ -357,6 +359,7 @@ struct WakeMetadata: Codable, Equatable, Sendable {
         self.wakeSource = wakeSource
         self.lastWhoopSleepStart = lastWhoopSleepStart
         self.lastWhoopSleepEnd = lastWhoopSleepEnd
+        self.lastHealthSleepSource = lastHealthSleepSource
         self.lastHealthSyncDate = lastHealthSyncDate
         self.sleepFocusPauseVerified = sleepFocusPauseVerified
         self.sleepFocusWakeVerified = sleepFocusWakeVerified
@@ -366,7 +369,7 @@ struct WakeMetadata: Codable, Equatable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case isAwake, lastWakeDate, lastSleepMarkedDate, wakeSource
-        case lastWhoopSleepStart, lastWhoopSleepEnd, lastHealthSyncDate
+        case lastWhoopSleepStart, lastWhoopSleepEnd, lastHealthSleepSource, lastHealthSyncDate
         case sleepFocusPauseVerified, sleepFocusWakeVerified
         case workoutBonusAppliedMl, lastWorkoutSummary
     }
@@ -379,6 +382,7 @@ struct WakeMetadata: Codable, Equatable, Sendable {
         wakeSource = try c.decodeIfPresent(String.self, forKey: .wakeSource) ?? "Manual"
         lastWhoopSleepStart = try c.decodeIfPresent(Date.self, forKey: .lastWhoopSleepStart)
         lastWhoopSleepEnd = try c.decodeIfPresent(Date.self, forKey: .lastWhoopSleepEnd)
+        lastHealthSleepSource = try c.decodeIfPresent(String.self, forKey: .lastHealthSleepSource)
         lastHealthSyncDate = try c.decodeIfPresent(Date.self, forKey: .lastHealthSyncDate)
         sleepFocusPauseVerified = try c.decodeIfPresent(Bool.self, forKey: .sleepFocusPauseVerified) ?? false
         sleepFocusWakeVerified = try c.decodeIfPresent(Bool.self, forKey: .sleepFocusWakeVerified) ?? false
